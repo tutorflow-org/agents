@@ -1,4 +1,9 @@
-"""Проверяет конфигурацию, скиллы и локальные ссылки домашней репы без сетевых обращений."""
+"""Проверка конфигурации, скиллов, шаблонов публикаций и локальных Markdown-ссылок.
+
+Сетевых обращений и подготовки подключённых репозиториев нет.
+Пустой конфиг допустим: configured=false не означает готовность продукта.
+Результат: JSON; код 0 — успешно, 1 — найдены ошибки.
+"""
 
 import argparse
 import re
@@ -35,7 +40,18 @@ def check(root=ROOT, config=None):
                 raise ConfigurationError('Неверные name или description')
         except (ValueError, OSError, yaml.YAMLError) as error:
             errors.append(f'{folder.name}: {error}')
-    for path in [*root.glob('*.md'), *skills.rglob('*.md')]:
+    github = root / '.github'
+    for path in (github / 'ISSUE_TEMPLATE').glob('*.md'):
+        try:
+            parts = path.read_text(encoding='utf-8').split('---', 2)
+            if len(parts) != 3 or parts[0].strip() or not parts[2].strip():
+                raise ConfigurationError('Требуются frontmatter и содержимое шаблона Issue')
+            meta = yaml.load(parts[1], Loader=Loader)
+            if not isinstance(meta, dict) or any(not isinstance(meta.get(key), str) or not meta[key].strip() for key in ('name', 'about')):
+                raise ConfigurationError('Требуются непустые name и about')
+        except (ValueError, OSError, yaml.YAMLError) as error:
+            errors.append(f'{path.relative_to(root)}: {error}')
+    for path in [*root.glob('*.md'), *skills.rglob('*.md'), *github.rglob('*.md')]:
         for target in re.findall(r'\[[^\]]+\]\(([^)\s]+)\)', path.read_text(encoding='utf-8')):
             if not target.startswith(('https://', 'http://', 'mailto:', '#')) and not (path.parent / target.split('#')[0]).exists():
                 errors.append(f'{path.relative_to(root)}: не найдена ссылка {target}')
@@ -43,8 +59,8 @@ def check(root=ROOT, config=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', default=ROOT / 'project.yaml')
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--config', default=ROOT / 'project.yaml', metavar='PATH', help='Конфигурация проекта; по умолчанию project.yaml домашней репы')
     args = parser.parse_args()
     result = check(config=args.config)
     print_result(result)

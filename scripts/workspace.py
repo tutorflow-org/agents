@@ -1,4 +1,19 @@
-"""Рабочие копии задачи, зафиксированные ревизии и проверки подключённых репозиториев."""
+"""Git worktree для изолированных задач и закреплённых спецификаций.
+
+create фиксирует базовые коммиты и выполняет prepare выбранных копий кода.
+Подключённый репозиторий спецификаций добавляется автоматически в detached HEAD.
+ID документов разрешаются по YAML на выбранном коммите; незакоммиченные правки
+исходной копии в снимок не входят. При изменённой исходной копии спецификаций
+требуется явный --spec-ref. Готовность требований к реализации не проверяется.
+
+Состояние: .workspaces/TASK/task.json рядом с конфигурацией. Содержит привязки
+и команды, без текста требований. Изменение конфига не меняет созданную задачу.
+Файл состояния вручную не редактируется. После частичного сбоя он сохраняется.
+Удаление допускает повтор после сбоя; ветки сохраняются.
+
+Глобальный --config указывается перед операцией. Результат: JSON; код 0 — успех,
+1 — ошибка. Проверка аргументов argparse возвращает код 2.
+"""
 
 import argparse
 import json
@@ -187,17 +202,24 @@ def remove(config, name):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', default=ROOT / 'project.yaml', type=Path)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--config', default=ROOT / 'project.yaml', type=Path, metavar='PATH', help='Конфигурация; по умолчанию project.yaml домашней репы')
     sub = parser.add_subparsers(dest='action', required=True)
-    make = sub.add_parser('create')
-    make.add_argument('name')
-    make.add_argument('repositories', nargs='+')
-    make.add_argument('--requirement', action='append', default=[])
-    make.add_argument('--spec-ref', help='Явная ревизия спецификаций; иначе используется ref из конфигурации')
-    make.add_argument('--no-prepare', action='store_true')
-    for action in ('status', 'prepare', 'check', 'remove'):
-        sub.add_parser(action).add_argument('name')
+    make = sub.add_parser('create', help='Создать задачу и подготовить выбранные репозитории', description='Создаёт ветки кода, закрепляет спецификации и выполняет prepare. При сбое подготовки задача сохраняется.')
+    make.add_argument('name', metavar='TASK', help='Имя задачи: до 64 строчных латинских букв, цифр, дефисов и подчёркиваний; первый символ — буква или цифра')
+    make.add_argument('repositories', nargs='+', metavar='REPOSITORY', help='Один или несколько ID репозиториев из конфигурации')
+    make.add_argument('--requirement', action='append', default=[], metavar='ID', help='ID документа на выбранной ревизии; параметр можно повторять. Для работы без требований не нужен')
+    make.add_argument('--spec-ref', metavar='REF', help='Ветка, тег или коммит спецификаций; иначе ref из конфигурации. В состоянии сохраняется полный коммит')
+    make.add_argument('--no-prepare', action='store_true', help='Создать копии без выполнения команд prepare')
+    actions = {
+        'status': 'Показать пути, ревизии и состояние существующей задачи',
+        'prepare': 'Повторить сохранённые команды подготовки кода после сбоя',
+        'check': 'Выполнить сохранённые команды проверок всех копий и проверить привязки',
+        'remove': 'Удалить управляемые чистые копии с коммитами в базовой ветке; сохранить ветки',
+    }
+    for action, description in actions.items():
+        command = sub.add_parser(action, help=description, description=description)
+        command.add_argument('name', metavar='TASK', help='Имя существующей задачи')
     args = parser.parse_args()
     try:
         config = args.config.resolve()

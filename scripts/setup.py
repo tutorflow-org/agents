@@ -1,4 +1,11 @@
-"""Подготовить репозитории из конфигурации; --check ничего не меняет."""
+"""Подготовка репозиториев из конфигурации проекта.
+
+Сначала создаются отсутствующие копии, затем выполняются команды prepare.
+--check проверяет наличие копий и ревизий без клонирования и prepare.
+Существующие копии не обновляются и не переключаются автоматически.
+Изменённые копии исключаются из prepare. Встроенной установки хуков нет.
+Результат: JSON; код 0 — успешно, 1 — ошибка или неполная подготовка.
+"""
 
 import argparse
 import subprocess
@@ -51,8 +58,8 @@ def setup(config, check=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', default=ROOT / 'project.yaml')
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--config', default=ROOT / 'project.yaml', metavar='PATH', help='Конфигурация; по умолчанию project.yaml домашней репы. Пути считаются относительно неё')
     parser.add_argument('--check', action='store_true', help='Проверить наличие репозиториев и ревизий без выполнения prepare')
     args = parser.parse_args()
     try:

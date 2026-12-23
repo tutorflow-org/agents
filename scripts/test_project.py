@@ -147,6 +147,28 @@ class ProjectTests(ProjectFixture):
         self.assertEqual(state['repositories']['ledger']['base_ref'], 'refs/remotes/origin/release')
         self.assertTrue(workspace.remove(self.config, 'release-work')['ok'])
 
+    def test_publication_templates_and_links_are_checked(self):
+        from check import check
+        skill = self.home / '.agents/skills/workflow/SKILL.md'
+        skill.parent.mkdir(parents=True)
+        skill.write_text('---\nname: workflow\ndescription: Test\n---\nBody\n')
+        template = self.home / '.github/ISSUE_TEMPLATE/task.md'
+        template.parent.mkdir(parents=True)
+        valid = '---\nname: Task\nabout: Test change\n---\nBody\n'
+        template.write_text(valid)
+        contributing = self.home / '.github/CONTRIBUTING.md'
+        contributing.write_text('[Task](ISSUE_TEMPLATE/task.md)\n')
+        self.assertTrue(check(self.home)['ok'])
+        template.write_text('---\nname: Task\n---\nBody\n')
+        result = check(self.home)
+        self.assertFalse(result['ok'])
+        self.assertTrue(any('ISSUE_TEMPLATE/task.md' in value for value in result['errors']))
+        template.write_text(valid)
+        contributing.write_text('[Missing](missing.md)\n')
+        result = check(self.home)
+        self.assertFalse(result['ok'])
+        self.assertTrue(any('missing.md' in value for value in result['errors']))
+
 
 if __name__ == '__main__':
     unittest.main()

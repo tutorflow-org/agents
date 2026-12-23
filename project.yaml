@@ -1,0 +1,3 @@
+name: null # Название проекта.
+repositories: {} # Именованные репозитории; заполнение показано в examples/project.yaml.
+specifications: null # Репозиторий и каталог спецификаций; null — не подключены.

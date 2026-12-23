@@ -1,0 +1,20 @@
+name: Учебный проект
+repositories:
+  specification:
+    description: Продуктовые спецификации и их обсуждение.
+    path: ../product-specification
+    url: null # Для клонирования укажи URL; null — использовать существующую копию.
+    ref: null # null — текущий HEAD; иначе ветка, тег или коммит.
+    prepare: []
+    check:
+      - [uv, run, --with-requirements, scripts/requirements.txt, python, scripts/check.py]
+  application:
+    description: Реализация приложения и его технические проверки.
+    path: ../product-application
+    url: null
+    ref: null
+    prepare: [] # Списки аргументов команд подготовки из корня этого репозитория.
+    check: [] # Команды проверок определяются самим проектом.
+specifications:
+  repository: specification
+  directory: docs # Каталог YAML со стабильными ID внутри подключённого репозитория.

@@ -1,13 +1,21 @@
-name: null # Название проекта; строка или null.
+name: TutorFlow # Название проекта; строка или null.
 
 repositories: # Словарь репозиториев. Ключ — произвольный ID, значение — объект с полями ниже.
   conventions:
     description: Общие соглашения и шаблоны для агентов.
     path: ../.github
-    url: null
-    ref: null
+    url: git@github.com:tutorflow-org/.github.git
+    ref: main
     prepare: []
     check: []
+  docs:
+    description: Спецификации продукта и сайт документации.
+    path: ../docs
+    url: git@github.com:tutorflow-org/docs.git
+    ref: main
+    prepare: []
+    check:
+      - [uv, run, --with-requirements, scripts/requirements.txt, python, scripts/check.py]
 # ID: 1–64 строчных латинских буквы, цифры, дефисы или подчёркивания; первый символ — буква или цифра.
 # description: необязательная непустая строка с назначением репозитория.
 # path: обязательный путь рабочей копии; абсолютный или относительно этого файла конфигурации.
@@ -17,7 +25,9 @@ repositories: # Словарь репозиториев. Ключ — произ
 # check: список команд проверок из корня репозитория; [] или отсутствие поля — действий нет.
 # Каждая команда — непустой список строк: исполняемый файл и отдельные аргументы. Неявного shell нет.
 
-specifications: null # null — спецификации не подключены; иначе объект с полями ниже.
+specifications: # null — спецификации не подключены; иначе объект с полями ниже.
+  repository: docs
+  directory: docs
 # repository: обязательный ID репозитория из repositories.
 # directory: обязательный относительный путь без .. к каталогу YAML-документов с полем id внутри этого репозитория.
 

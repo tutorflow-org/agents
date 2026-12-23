@@ -1,6 +1,7 @@
 """Изоляция, зафиксированные спецификации и сохранность незавершённых задач."""
 
 import sys
+import json
 from unittest.mock import patch
 
 from common import ConfigurationError, task_lock
@@ -139,3 +140,33 @@ class WorkspaceTests(ProjectFixture):
         self.create()
         with self.assertRaises(ConfigurationError):
             workspace.check_task(self.config, 'change')
+
+    def test_conventions_are_pinned_read_only_and_not_copied_into_code(self):
+        standards = self.new_repo('style-source')
+        (standards / 'CONTRIBUTING.md').write_text('Original conventions\n')
+        self.commit(standards)
+        expected = self.git(standards, 'rev-parse', 'HEAD')
+        self.project['repositories']['standards'] = {'path': str(standards),
+            'prepare': [[sys.executable, '-c', "open('prepared','w').write('not expected')"]]}
+        self.project['conventions'] = 'standards'
+        self.write_config()
+        state = self.create()
+        target = self.home / '.workspaces/change'
+        self.assertEqual(state['conventions'], {'repository': 'standards', 'commit': expected})
+        self.assertIsNone(state['repositories']['standards']['branch'])
+        self.assertFalse((target / 'standards/prepared').exists())
+        self.assertFalse((target / 'ledger/CONTRIBUTING.md').exists())
+        (standards / 'CONTRIBUTING.md').write_text('New conventions\n')
+        self.commit(standards)
+        self.assertEqual(workspace.status(self.config, 'change')['conventions']['commit'], expected)
+        self.assertEqual((target / 'standards/CONTRIBUTING.md').read_text(), 'Original conventions\n')
+        self.assertTrue(workspace.remove(self.config, 'change')['ok'])
+
+    def test_old_task_state_without_conventions_remains_usable(self):
+        self.create()
+        marker = self.home / '.workspaces/change/task.json'
+        state = json.loads(marker.read_text())
+        state.pop('conventions')
+        marker.write_text(json.dumps(state))
+        self.assertTrue(workspace.status(self.config, 'change')['ok'])
+        self.assertTrue(workspace.remove(self.config, 'change')['ok'])

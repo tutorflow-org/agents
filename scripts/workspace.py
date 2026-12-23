@@ -2,6 +2,7 @@
 
 create фиксирует базовые коммиты и выполняет prepare выбранных копий кода.
 Подключённый репозиторий спецификаций добавляется автоматически в detached HEAD.
+Репозиторий общих соглашений также закрепляется отдельной копией для чтения.
 ID документов разрешаются по YAML на выбранном коммите; незакоммиченные правки
 исходной копии в снимок не входят. При изменённой исходной копии спецификаций
 требуется явный --spec-ref. Готовность требований к реализации не проверяется.
@@ -59,10 +60,13 @@ def create(config, name, selected, requirements=(), spec_ref=None, prepare=True)
         raise ConfigurationError('Задача уже существует; используйте status или prepare для продолжения')
     selected = list(dict.fromkeys(selected))
     specs = project.get('specifications')
+    conventions = project.get('conventions')
     if (requirements or spec_ref) and specs is None:
         raise ConfigurationError('Для требований и --spec-ref подключите specifications в конфигурации')
     if specs and specs['repository'] not in selected:
         selected.append(specs['repository'])
+    if conventions and conventions not in selected:
+        selected.append(conventions)
     if not selected or set(selected) - set(project['repositories']):
         raise ConfigurationError('Выберите известные репозитории из конфигурации')
     records = {}
@@ -72,10 +76,11 @@ def create(config, name, selected, requirements=(), spec_ref=None, prepare=True)
         verify_repository(source, repo.get('url'))
         is_specs = specs is not None and key == specs['repository']
         if git(source, 'status', '--porcelain').stdout.strip() and not (is_specs and spec_ref):
-            raise ConfigurationError(f'{key}: исходная копия изменена; для прежней версии спецификаций задайте --spec-ref явно')
+            hint = '; для прежней версии спецификаций задайте --spec-ref явно' if is_specs else ''
+            raise ConfigurationError(f'{key}: исходная копия содержит несохранённые изменения{hint}')
         ref = spec_ref if is_specs and spec_ref else repo.get('ref')
         base_ref, commit = resolve_reference(source, ref)
-        branch = None if is_specs else f'work/{identifier(name)}'
+        branch = None if is_specs or key == conventions else f'work/{identifier(name)}'
         if branch and git(source, 'show-ref', '--verify', f'refs/heads/{branch}', check=False).returncode == 0:
             raise ConfigurationError(f'{key}: ветка {branch} уже существует')
         records[key] = {'source': str(source), 'base': commit, 'base_ref': base_ref,
@@ -89,7 +94,9 @@ def create(config, name, selected, requirements=(), spec_ref=None, prepare=True)
                    'documents': find_requirements(record['source'], record['base'], specs['directory'], requirements)}
     target.mkdir()
     state = {'name': name, 'config': str(config), 'repositories': records,
-             'specifications': binding, 'created': False, 'prepared': False}
+             'specifications': binding,
+             'conventions': {'repository': conventions, 'commit': records[conventions]['base']} if conventions else None,
+             'created': False, 'prepared': False}
     save(target / 'task.json', state)
     # При сбое сохраняем состояние для диагностики и адресной уборки; чужие копии не затрагиваем.
     for key, record in records.items():
@@ -109,7 +116,7 @@ def load_task(config, name):
     if marker.is_symlink():
         raise ConfigurationError('Файл состояния не должен быть символьной ссылкой')
     state = json.loads(marker.read_text(encoding='utf-8'))
-    mapping(state, ['name', 'config', 'repositories', 'specifications', 'created', 'prepared'], 'task.json')
+    mapping(state, ['name', 'config', 'repositories', 'specifications', 'conventions', 'created', 'prepared'], 'task.json')
     if (state.get('name') != name or state.get('config') != str(Path(config).resolve()) or
             not isinstance(state.get('repositories'), dict) or
             not isinstance(state.get('created'), bool) or not isinstance(state.get('prepared'), bool)):
@@ -134,8 +141,8 @@ def verify_worktree(path, record):
     branch = git(path, 'symbolic-ref', '--short', 'HEAD', check=False).stdout.strip() or None
     if branch != record['branch']:
         raise ConfigurationError(f'{path}: ветка изменена относительно состояния задачи')
-    if record['specifications'] and (revision(path) != record['base'] or git(path, 'status', '--porcelain').stdout.strip()):
-        raise ConfigurationError('Спецификации задачи изменены относительно зафиксированной редакции')
+    if record['branch'] is None and (revision(path) != record['base'] or git(path, 'status', '--porcelain').stdout.strip()):
+        raise ConfigurationError('Закреплённая копия задачи изменена относительно зафиксированной редакции')
 
 
 def status(config, name):
@@ -156,7 +163,7 @@ def prepare_task(config, name):
         raise ConfigurationError('Создание не завершено; проверьте состояние и удалите неполную задачу')
     for key, record in state['repositories'].items():
         verify_worktree(target / key, record)
-        if not record['specifications']:
+        if record['branch'] is not None:
             run_commands(target / key, record['prepare'])
     state['prepared'] = True
     save(target / 'task.json', state)
@@ -188,7 +195,7 @@ def remove(config, name):
         verify_worktree(path, record)
         if git(path, 'status', '--porcelain').stdout.strip():
             raise ConfigurationError(f'{key}: есть несохранённые изменения')
-        if not record['specifications'] and git(record['source'], 'merge-base', '--is-ancestor',
+        if record['branch'] is not None and git(record['source'], 'merge-base', '--is-ancestor',
                                                revision(path), record['base_ref'], check=False).returncode:
             raise ConfigurationError(f'{key}: коммиты ещё не входят в базовую ветку; копия сохранена')
     state['created'] = False

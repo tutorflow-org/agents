@@ -42,7 +42,7 @@ def mapping(value, allowed, location):
 def load_project(path=ROOT / 'project.yaml', configured=False):
     path = Path(path).resolve()
     data = yaml.load(path.read_text(encoding='utf-8'), Loader=Loader)
-    mapping(data, ['name', 'repositories', 'specifications'], str(path))
+    mapping(data, ['name', 'repositories', 'specifications', 'conventions'], str(path))
     if data.get('name') is not None and not isinstance(data['name'], str):
         raise ConfigurationError('name: ожидается строка или null')
     repos = data.get('repositories')
@@ -72,6 +72,9 @@ def load_project(path=ROOT / 'project.yaml', configured=False):
         if any(target.is_relative_to(other) or other.is_relative_to(target) for other in paths):
             raise ConfigurationError('Пути репозиториев не должны совпадать или включать друг друга')
         paths.append(target)
+    conventions = data.get('conventions')
+    if conventions is not None and (not isinstance(conventions, str) or conventions not in repos):
+        raise ConfigurationError('conventions: требуется ID репозитория из repositories или null')
     specs = data.get('specifications')
     if specs is not None:
         mapping(specs, ['repository', 'directory'], 'specifications')

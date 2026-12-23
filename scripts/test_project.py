@@ -169,6 +169,26 @@ class ProjectTests(ProjectFixture):
         self.assertFalse(result['ok'])
         self.assertTrue(any('missing.md' in value for value in result['errors']))
 
+    def test_external_conventions_are_selected_by_configuration(self):
+        from check import check
+        standards = self.new_repo('style-source')
+        (standards / 'CONTRIBUTING.md').write_text('[Missing](missing.md)\n')
+        self.commit(standards)
+        self.project['repositories']['standards'] = {'path': str(standards)}
+        self.project['conventions'] = 'standards'
+        self.write_config()
+        skill = self.home / '.agents/skills/workflow/SKILL.md'
+        skill.parent.mkdir(parents=True)
+        skill.write_text('---\nname: workflow\ndescription: Test\n---\nBody\n')
+        result = check(self.home)
+        self.assertTrue(result['conventions_checked'])
+        self.assertFalse(result['ok'])
+        self.assertTrue(any('conventions(standards)' in value for value in result['errors']))
+        self.project['conventions'] = 'unknown'
+        self.write_config()
+        with self.assertRaises(ConfigurationError):
+            load_project(self.config)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -2,7 +2,7 @@ name: null # Название проекта; строка или null.
 
 repositories: # Словарь репозиториев. Ключ — произвольный ID, значение — объект с полями ниже.
   backend:
-    description: HTTP API кабинета репетитора.
+    description: HTTP API кабинетов репетитора и ученика.
     path: ../backend
     url: git@github.com:tutorflow-org/backend.git
     ref: main
@@ -11,10 +11,10 @@ repositories: # Словарь репозиториев. Ключ — произ
     check:
       - [./scripts/verify, push]
   frontend:
-    description: Локальный функциональный макет кабинета репетитора на текущем HTTP API.
+    description: Веб-кабинеты репетитора и ученика на общем HTTP API.
     path: ../frontend
-    url: null
-    ref: null
+    url: git@github.com:tutorflow-org/frontend.git
+    ref: main
     prepare:
       - [npm, ci]
     check:
@@ -24,8 +24,8 @@ repositories: # Словарь репозиториев. Ключ — произ
   ops:
     description: Локальная проверка сетей, миграций и прокси. Сквозная проверка пары версий запускается отдельно.
     path: ../ops
-    url: null
-    ref: null
+    url: git@github.com:tutorflow-org/ops.git
+    ref: main
     prepare: []
     check:
       - [./scripts/check]

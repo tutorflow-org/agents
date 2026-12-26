@@ -1,6 +1,34 @@
-name: TutorFlow # Название проекта; строка или null.
+name: null # Название проекта; строка или null.
 
 repositories: # Словарь репозиториев. Ключ — произвольный ID, значение — объект с полями ниже.
+  backend:
+    description: HTTP API кабинетов репетитора и ученика.
+    path: ../backend
+    url: git@github.com:tutorflow-org/backend.git
+    ref: main
+    prepare:
+      - [uv, sync, --locked, --inexact]
+    check:
+      - [./scripts/verify, push]
+  frontend:
+    description: Веб-кабинеты репетитора и ученика на общем HTTP API.
+    path: ../frontend
+    url: git@github.com:tutorflow-org/frontend.git
+    ref: main
+    prepare:
+      - [npm, ci]
+    check:
+      - [npm, run, check]
+      - [npm, test]
+      - [npm, run, build]
+  ops:
+    description: Локальная проверка сетей, миграций и прокси. Сквозная проверка пары версий запускается отдельно.
+    path: ../ops
+    url: git@github.com:tutorflow-org/ops.git
+    ref: main
+    prepare: []
+    check:
+      - [./scripts/check]
   conventions:
     description: Общие соглашения и шаблоны для агентов.
     path: ../.github
